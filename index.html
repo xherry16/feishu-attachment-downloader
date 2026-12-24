@@ -67,7 +67,7 @@
           </div>
           <h1 class="text-sm sm:text-base font-semibold truncate">附件批量下载助手</h1>
         </div>
-        <p class="text-xs text-[#646a73] mt-1 truncate">纯前端本地打包 ZIP · 支持按列重命名与分文件夹</p>
+        <p class="text-xs text-[#646a73] mt-1 truncate">支持固定模板 · 列名+字段+原名重命名 · 二级目录分类</p>
       </div>
       <div class="flex flex-col items-end gap-1 shrink-0">
         <span id="modeBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
@@ -82,8 +82,35 @@
 
     <!-- Demo Banner (shown only in standalone preview) -->
     <div id="demoBanner" class="hidden rounded-lg border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs text-blue-800 leading-relaxed">
-      当前未在飞书多维表格内打开，已自动切换为<strong>演示数据模式</strong>，你可以直接体验扫描、重命名规则与模拟 ZIP 下载。部署到 GitHub Pages 并在飞书「自定义插件」中打开后，将自动读取你的真实表格。
+      当前未在飞书多维表格内打开，已自动切换为<strong>演示数据模式</strong>，你可以直接体验模板保存、列名+字段+原名重命名、二级目录与模拟 ZIP 下载。更新到 GitHub Pages 后，飞书内刷新插件即可生效。
     </div>
+
+    <!-- Template Manager -->
+    <section class="lark-card p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-[#646a73]">固定下载模板</h2>
+        <span id="templateCountHint" class="text-[11px] text-[#646a73]">已存 0 个模板</span>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <select id="templateSelect" class="flex-1 min-w-0 text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-1.5 focus:outline-none focus:border-[#3370ff]">
+          <option value="">选择已保存的模板…</option>
+        </select>
+        <button id="applyTemplateBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#eef4ff] text-[#3370ff] border border-[#c2d6ff] hover:bg-[#dce8ff] disabled:opacity-40" disabled>
+          应用
+        </button>
+        <button id="deleteTemplateBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#dee0e3] bg-white text-[#646a73] hover:text-red-600 hover:border-red-200 disabled:opacity-40" disabled>
+          删除
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <input id="templateNameInput" type="text" maxlength="40" placeholder="输入模板名称（保存当前全部下载设置）" class="flex-1 min-w-0 text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-1.5 focus:outline-none focus:border-[#3370ff]" />
+        <button id="saveTemplateBtn" type="button" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium shrink-0">
+          保存模板
+        </button>
+      </div>
+    </section>
 
     <!-- Step 1: Data Scope -->
     <section class="lark-card p-3.5 space-y-3">
@@ -114,22 +141,36 @@
 
     <!-- Step 2: Naming & Folder Rules -->
     <section class="lark-card p-3.5 space-y-3">
-      <h2 class="text-xs font-semibold uppercase tracking-wide text-[#646a73]">2. 重命名与分类规则</h2>
+      <h2 class="text-xs font-semibold uppercase tracking-wide text-[#646a73]">2. 重命名与二级目录分类</h2>
 
       <div>
         <div class="flex items-center justify-between mb-1">
-          <span class="text-xs font-medium text-[#1f2329]">按列组合命名（按点击顺序拼接，不选则保留原名）</span>
+          <span class="text-xs font-medium text-[#1f2329]">按列组合命名（按点击顺序拼接，重名自动追加数字后缀）</span>
           <button id="clearNameFieldsBtn" type="button" class="text-[11px] text-[#646a73] hover:text-[#3370ff]">清空</button>
         </div>
         <div id="namingFieldList" class="flex flex-wrap gap-1.5"></div>
-        <div id="selectedNameOrder" class="mt-2 text-[11px] text-[#646a73] bg-[#f5f6f7] rounded-md px-2.5 py-1.5 min-h-[28px] flex items-center flex-wrap gap-1">
-          当前规则：保留附件原文件名
+      </div>
+
+      <!-- Column name toggle + separator -->
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f5f6f7] px-2.5 py-2">
+        <label class="inline-flex items-center gap-1.5 text-xs text-[#1f2329] cursor-pointer select-none">
+          <input id="includeColNameToggle" type="checkbox" checked class="rounded border-[#bbbfc4] text-[#3370ff] focus:ring-[#3370ff]" />
+          <span>包含列名（列名 + 字段文本）</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          <label for="colValueSepSelect" class="text-[11px] text-[#646a73]">列名与文本间</label>
+          <select id="colValueSepSelect" class="text-xs rounded-md border border-[#dee0e3] bg-white px-2 py-1 focus:outline-none focus:border-[#3370ff]">
+            <option value="-">短横线 ( - )</option>
+            <option value="_">下划线 ( _ )</option>
+            <option value="">直接拼接</option>
+            <option value=" ">空格</option>
+          </select>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label for="separatorSelect" class="block text-xs font-medium text-[#1f2329] mb-1">连接符</label>
+          <label for="separatorSelect" class="block text-xs font-medium text-[#1f2329] mb-1">字段间连接符</label>
           <select id="separatorSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]">
             <option value="_">下划线 ( _ )</option>
             <option value="-">短横线 ( - )</option>
@@ -138,18 +179,32 @@
           </select>
         </div>
         <div>
-          <label for="nameModeSelect" class="block text-xs font-medium text-[#1f2329] mb-1">原文件名处理</label>
+          <label for="nameModeSelect" class="block text-xs font-medium text-[#1f2329] mb-1">原始名称处理</label>
           <select id="nameModeSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]">
-            <option value="replace">仅组合列 + 扩展名</option>
-            <option value="prefix">组合列 + 原文件名</option>
+            <option value="prefix" selected>组合列 + 原始名称</option>
+            <option value="replace">仅组合列 + 原扩展名</option>
           </select>
         </div>
+      </div>
+
+      <!-- Two-level directory classification -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <label for="folderFieldSelect" class="block text-xs font-medium text-[#1f2329] mb-1">按列分文件夹</label>
+          <label for="folderFieldSelect" class="block text-xs font-medium text-[#1f2329] mb-1">一级目录（按列分类）</label>
           <select id="folderFieldSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]">
             <option value="">不建子文件夹</option>
           </select>
         </div>
+        <div>
+          <label for="subFolderFieldSelect" class="block text-xs font-medium text-[#1f2329] mb-1">二级目录（按列分类）</label>
+          <select id="subFolderFieldSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff] disabled:bg-[#f5f6f7] disabled:text-[#8f959e]" disabled>
+            <option value="">不建二级目录</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="selectedNameOrder" class="text-[11px] text-[#646a73] bg-[#f5f6f7] rounded-md px-2.5 py-1.5 leading-relaxed break-all">
+        当前规则：保留附件原始名称（重名自动追加数字后缀）
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#f0f1f2]">
@@ -243,6 +298,8 @@
 
   <script>
     (function () {
+      const TEMPLATE_STORAGE_KEY = 'feishu_bitable_att_templates_v1';
+
       // ===== State =====
       const state = {
         mode: 'detecting', // 'feishu' | 'demo'
@@ -256,11 +313,16 @@
         otherFields: [],
         selectedAttachFieldIds: new Set(),
         selectedNameFieldIds: [], // ordered array
+        includeColName: true,
+        colValueSep: '-',
         separator: '_',
-        nameMode: 'replace', // 'replace' | 'prefix'
+        nameMode: 'prefix', // 'prefix' | 'replace'
         folderFieldId: '',
+        subFolderFieldId: '',
         chunkSizeMB: 128,
-        scannedItems: [], // { id, recordId, fieldId, token, origName, size, rowValues, folderRaw, finalPath, selected, demoContent }
+        templates: [],
+        selectedTemplateId: '',
+        scannedItems: [],
         isDownloading: false,
         cancelRequested: false,
       };
@@ -289,7 +351,7 @@
               attachments: {
                 fld_att1: [
                   { token: 'tok_1', name: '首页改版方案.txt', size: 18432 },
-                  { token: 'tok_2', name: '交互说明.txt', size: 12288 },
+                  { token: 'tok_2', name: '首页改版方案.txt', size: 12288 },
                 ],
                 fld_att2: [{ token: 'tok_3', name: '竞品截图说明.txt', size: 8192 }],
               },
@@ -324,6 +386,12 @@
         modeText: $('modeText'),
         demoBanner: $('demoBanner'),
         reconnectBtn: $('reconnectBtn'),
+        templateCountHint: $('templateCountHint'),
+        templateSelect: $('templateSelect'),
+        applyTemplateBtn: $('applyTemplateBtn'),
+        deleteTemplateBtn: $('deleteTemplateBtn'),
+        templateNameInput: $('templateNameInput'),
+        saveTemplateBtn: $('saveTemplateBtn'),
         tableStatsHint: $('tableStatsHint'),
         tableSelect: $('tableSelect'),
         viewSelect: $('viewSelect'),
@@ -331,10 +399,13 @@
         toggleAllAttachBtn: $('toggleAllAttachBtn'),
         namingFieldList: $('namingFieldList'),
         clearNameFieldsBtn: $('clearNameFieldsBtn'),
+        includeColNameToggle: $('includeColNameToggle'),
+        colValueSepSelect: $('colValueSepSelect'),
         selectedNameOrder: $('selectedNameOrder'),
         separatorSelect: $('separatorSelect'),
         nameModeSelect: $('nameModeSelect'),
         folderFieldSelect: $('folderFieldSelect'),
+        subFolderFieldSelect: $('subFolderFieldSelect'),
         chunkSizeSelect: $('chunkSizeSelect'),
         scanBtn: $('scanBtn'),
         selectAllFilesBtn: $('selectAllFilesBtn'),
@@ -398,6 +469,198 @@
           .replace(/"/g, '&quot;');
       }
 
+      function getFieldNameById(fid) {
+        const f = state.fields.find((x) => x.id === fid);
+        return f ? f.name : '';
+      }
+
+      function resolveFieldId(savedId, savedName, pool) {
+        if (!savedId && !savedName) return '';
+        if (savedId && pool.some((f) => f.id === savedId)) return savedId;
+        if (savedName) {
+          const byName = pool.find((f) => f.name === savedName);
+          if (byName) return byName.id;
+        }
+        return '';
+      }
+
+      // ===== Template Storage =====
+      function loadTemplatesFromStorage() {
+        try {
+          const raw = localStorage.getItem(TEMPLATE_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          state.templates = Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          state.templates = [];
+        }
+        renderTemplateSelect();
+      }
+
+      function persistTemplatesToStorage() {
+        try {
+          localStorage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(state.templates));
+        } catch (_) {
+          showToast('当前环境不允许本地持久化存储，模板仅本次会话有效');
+        }
+      }
+
+      function renderTemplateSelect() {
+        els.templateCountHint.textContent = `已存 ${state.templates.length} 个模板`;
+        const opts = ['<option value="">选择已保存的模板…</option>'];
+        state.templates.forEach((tpl) => {
+          opts.push(
+            `<option value="${escapeHtml(tpl.id)}" ${tpl.id === state.selectedTemplateId ? 'selected' : ''}>${escapeHtml(tpl.name)}</option>`
+          );
+        });
+        els.templateSelect.innerHTML = opts.join('');
+        const hasSelection = Boolean(state.selectedTemplateId && state.templates.some((t) => t.id === state.selectedTemplateId));
+        els.applyTemplateBtn.disabled = !hasSelection;
+        els.deleteTemplateBtn.disabled = !hasSelection;
+      }
+
+      function saveCurrentTemplate() {
+        const name = (els.templateNameInput.value || '').trim();
+        if (!name) {
+          showToast('请先输入模板名称');
+          els.templateNameInput.focus();
+          return;
+        }
+        const activeTable = state.tables.find((t) => t.id === state.activeTableId);
+        const activeView = state.views.find((v) => v.id === state.activeViewId);
+        const attachIds = Array.from(state.selectedAttachFieldIds);
+
+        const existingIdx = state.templates.findIndex((t) => t.name === name);
+        const tplObj = {
+          id: existingIdx !== -1 ? state.templates[existingIdx].id : 'tpl_' + Date.now(),
+          name,
+          updatedAt: new Date().toISOString(),
+          tableId: state.activeTableId,
+          tableName: activeTable ? activeTable.name : '',
+          viewId: state.activeViewId,
+          viewName: activeView ? activeView.name : '',
+          attachFieldIds: attachIds,
+          attachFieldNames: attachIds.map(getFieldNameById),
+          nameFieldIds: state.selectedNameFieldIds.slice(),
+          nameFieldNames: state.selectedNameFieldIds.map(getFieldNameById),
+          includeColName: state.includeColName,
+          colValueSep: state.colValueSep,
+          separator: state.separator,
+          nameMode: state.nameMode,
+          folderFieldId: state.folderFieldId,
+          folderFieldName: getFieldNameById(state.folderFieldId),
+          subFolderFieldId: state.subFolderFieldId,
+          subFolderFieldName: getFieldNameById(state.subFolderFieldId),
+          chunkSizeMB: state.chunkSizeMB,
+        };
+
+        if (existingIdx !== -1) {
+          state.templates[existingIdx] = tplObj;
+        } else {
+          state.templates.unshift(tplObj);
+        }
+        state.selectedTemplateId = tplObj.id;
+        persistTemplatesToStorage();
+        renderTemplateSelect();
+        els.templateNameInput.value = '';
+        showToast(existingIdx !== -1 ? `已更新模板「${name}」` : `已保存模板「${name}」`);
+      }
+
+      async function applySelectedTemplate() {
+        const tpl = state.templates.find((t) => t.id === state.selectedTemplateId);
+        if (!tpl) return;
+
+        // Switch table if saved table exists in current base
+        const targetTable =
+          state.tables.find((t) => t.id === tpl.tableId) ||
+          state.tables.find((t) => tpl.tableName && t.name === tpl.tableName);
+        if (targetTable && targetTable.id !== state.activeTableId) {
+          state.activeTableId = targetTable.id;
+          renderTableSelect();
+          if (state.mode === 'feishu') {
+            await loadTableSchemaFeishu(state.activeTableId, tpl.viewId);
+          } else {
+            loadTableSchemaDemo(state.activeTableId, true);
+          }
+        }
+
+        // Restore view
+        if (tpl.viewId === '__ALL__') {
+          state.activeViewId = '__ALL__';
+        } else {
+          const matchedView =
+            state.views.find((v) => v.id === tpl.viewId) ||
+            state.views.find((v) => tpl.viewName && v.name === tpl.viewName);
+          state.activeViewId = matchedView ? matchedView.id : '__ALL__';
+        }
+        renderViewSelect();
+
+        // Restore attachment columns
+        const restoredAttach = new Set();
+        const attachIds = Array.isArray(tpl.attachFieldIds) ? tpl.attachFieldIds : [];
+        const attachNames = Array.isArray(tpl.attachFieldNames) ? tpl.attachFieldNames : [];
+        attachIds.forEach((id, idx) => {
+          const resolved = resolveFieldId(id, attachNames[idx], state.attachmentFields);
+          if (resolved) restoredAttach.add(resolved);
+        });
+        if (restoredAttach.size > 0) {
+          state.selectedAttachFieldIds = restoredAttach;
+        }
+
+        // Restore naming columns in order
+        const restoredNaming = [];
+        const nameIds = Array.isArray(tpl.nameFieldIds) ? tpl.nameFieldIds : [];
+        const nameNames = Array.isArray(tpl.nameFieldNames) ? tpl.nameFieldNames : [];
+        nameIds.forEach((id, idx) => {
+          const resolved = resolveFieldId(id, nameNames[idx], state.otherFields);
+          if (resolved && !restoredNaming.includes(resolved)) {
+            restoredNaming.push(resolved);
+          }
+        });
+        state.selectedNameFieldIds = restoredNaming;
+
+        // Restore naming & directory options
+        state.includeColName = typeof tpl.includeColName === 'boolean' ? tpl.includeColName : true;
+        state.colValueSep = typeof tpl.colValueSep === 'string' ? tpl.colValueSep : '-';
+        state.separator = typeof tpl.separator === 'string' ? tpl.separator : '_';
+        state.nameMode = tpl.nameMode === 'replace' ? 'replace' : 'prefix';
+        state.folderFieldId = resolveFieldId(tpl.folderFieldId, tpl.folderFieldName, state.otherFields);
+        state.subFolderFieldId = state.folderFieldId
+          ? resolveFieldId(tpl.subFolderFieldId, tpl.subFolderFieldName, state.otherFields)
+          : '';
+        state.chunkSizeMB = typeof tpl.chunkSizeMB === 'number' ? tpl.chunkSizeMB : 128;
+
+        // Sync form controls
+        syncRuleControlsFromState();
+        renderFieldSelectors();
+
+        if (state.scannedItems.length > 0) {
+          recomputePaths();
+        }
+        if (state.mode === 'demo') {
+          scanAttachments();
+        }
+        showToast(`已应用模板「${tpl.name}」`);
+      }
+
+      function deleteSelectedTemplate() {
+        const idx = state.templates.findIndex((t) => t.id === state.selectedTemplateId);
+        if (idx === -1) return;
+        const removed = state.templates.splice(idx, 1)[0];
+        state.selectedTemplateId = '';
+        persistTemplatesToStorage();
+        renderTemplateSelect();
+        showToast(`已删除模板「${removed.name}」`);
+      }
+
+      function syncRuleControlsFromState() {
+        els.includeColNameToggle.checked = state.includeColName;
+        els.colValueSepSelect.value = state.colValueSep;
+        els.colValueSepSelect.disabled = !state.includeColName;
+        els.separatorSelect.value = state.separator;
+        els.nameModeSelect.value = state.nameMode;
+        els.chunkSizeSelect.value = String(state.chunkSizeMB);
+      }
+
       function setModeUI(mode) {
         state.mode = mode;
         if (mode === 'feishu') {
@@ -415,7 +678,6 @@
 
       // ===== SDK Initialization =====
       async function tryConnectFeishu() {
-        // Standalone window without parent iframe cannot be inside Feishu Bitable sidebar
         if (window.parent === window) {
           return false;
         }
@@ -439,6 +701,8 @@
       }
 
       async function initApp() {
+        loadTemplatesFromStorage();
+        syncRuleControlsFromState();
         const connected = await tryConnectFeishu();
         if (connected) {
           setModeUI('feishu');
@@ -488,31 +752,38 @@
         state.tables = DEMO_TABLES.map((t) => ({ id: t.id, name: t.name }));
         state.activeTableId = state.tables[0].id;
         renderTableSelect();
-        loadTableSchemaDemo(state.activeTableId);
+        loadTableSchemaDemo(state.activeTableId, false);
       }
 
-      function loadTableSchemaDemo(tableId) {
+      function loadTableSchemaDemo(tableId, skipAutoScan) {
         const tbl = DEMO_TABLES.find((t) => t.id === tableId) || DEMO_TABLES[0];
         state.views = tbl.views.slice();
         state.activeViewId = '__ALL__';
         state.fields = tbl.fields.slice();
         applyFieldsToState();
-        // Pre-select a helpful default naming combo in Demo mode so user sees it immediately
-        state.selectedNameFieldIds = ['fld_name', 'fld_proj'];
+        // Pre-select a helpful default combo in Demo mode showcasing all 3 features
+        state.selectedNameFieldIds = ['fld_name'];
+        state.includeColName = true;
+        state.colValueSep = '-';
+        state.nameMode = 'prefix';
         state.folderFieldId = 'fld_dept';
+        state.subFolderFieldId = 'fld_proj';
+        syncRuleControlsFromState();
         renderViewSelect();
         renderFieldSelectors();
         resetScanResult();
-        scanAttachments();
+        if (!skipAutoScan) {
+          scanAttachments();
+        }
       }
 
       function applyFieldsToState() {
-        // Attachment field type in Feishu Bitable SDK is 17
         state.attachmentFields = state.fields.filter((f) => f.type === 17);
         state.otherFields = state.fields.filter((f) => f.type !== 17);
         state.selectedAttachFieldIds = new Set(state.attachmentFields.map((f) => f.id));
         state.selectedNameFieldIds = [];
         state.folderFieldId = '';
+        state.subFolderFieldId = '';
         els.tableStatsHint.textContent = `${state.attachmentFields.length} 个附件列 · ${state.otherFields.length} 个普通列`;
       }
 
@@ -565,40 +836,65 @@
             .join('');
         }
 
-        // Naming rule preview text
-        renderNamingRuleSummary();
-
-        // Folder grouping select
-        const folderOpts = ['<option value="">不建子文件夹（平铺在根目录）</option>'];
+        // Level-1 folder select
+        const folderOpts = ['<option value="">不建一级目录（平铺在根目录）</option>'];
         state.otherFields.forEach((f) => {
-          folderOpts.push(`<option value="${escapeHtml(f.id)}" ${f.id === state.folderFieldId ? 'selected' : ''}>按「${escapeHtml(f.name)}」归类</option>`);
+          folderOpts.push(`<option value="${escapeHtml(f.id)}" ${f.id === state.folderFieldId ? 'selected' : ''}>按「${escapeHtml(f.name)}」分类</option>`);
         });
         els.folderFieldSelect.innerHTML = folderOpts.join('');
+
+        // Level-2 folder select
+        const subFolderOpts = ['<option value="">不建二级目录</option>'];
+        state.otherFields.forEach((f) => {
+          subFolderOpts.push(`<option value="${escapeHtml(f.id)}" ${f.id === state.subFolderFieldId ? 'selected' : ''}>按「${escapeHtml(f.name)}」分类</option>`);
+        });
+        els.subFolderFieldSelect.innerHTML = subFolderOpts.join('');
+        els.subFolderFieldSelect.disabled = !state.folderFieldId;
+
+        renderNamingRuleSummary();
       }
 
       function renderNamingRuleSummary() {
-        const sepLabel = state.separator === ' ' ? '空格' : state.separator === '' ? '无' : state.separator;
+        const dirParts = [];
+        if (state.folderFieldId) {
+          dirParts.push(`[${getFieldNameById(state.folderFieldId) || '一级目录'}]`);
+          if (state.subFolderFieldId) {
+            dirParts.push(`[${getFieldNameById(state.subFolderFieldId) || '二级目录'}]`);
+          }
+        }
+        const dirPrefix = dirParts.length > 0 ? dirParts.join('/') + '/' : '';
+
         if (state.selectedNameFieldIds.length === 0) {
-          els.selectedNameOrder.textContent = '当前规则：保留附件原文件名';
+          els.selectedNameOrder.textContent = `当前规则：${dirPrefix}原始名称（重名时自动追加 _2、_3）`;
           return;
         }
-        const names = state.selectedNameFieldIds
-          .map((id) => {
-            const f = state.otherFields.find((x) => x.id === id);
-            return f ? f.name : id;
-          });
-        const suffix = state.nameMode === 'prefix' ? `${state.separator}原文件名` : '.原扩展名';
-        els.selectedNameOrder.textContent = `当前规则：${names.join(` ${sepLabel} `)}${suffix}`;
+        const nameTokens = state.selectedNameFieldIds.map((id) => {
+          const cname = getFieldNameById(id) || id;
+          return state.includeColName ? `${cname}${state.colValueSep}[字段文本]` : `[${cname}]`;
+        });
+        const joined = nameTokens.join(state.separator);
+        const filePattern = state.nameMode === 'prefix'
+          ? `${joined}${state.separator}原始名称`
+          : `${joined}.原扩展名`;
+        els.selectedNameOrder.textContent = `当前规则：${dirPrefix}${filePattern}（仅重名时追加 _2、_3）`;
       }
 
       // ===== Path Calculation & Deduplication =====
       function recomputePaths() {
-        const usedPaths = new Map();
+        const usedPaths = new Set();
         state.scannedItems.forEach((item) => {
           const { base: origBase, ext } = splitExt(item.origName);
-          const parts = state.selectedNameFieldIds
-            .map((fid) => sanitizePathSegment(item.rowValues[fid] || ''))
-            .filter(Boolean);
+          const parts = [];
+          state.selectedNameFieldIds.forEach((fid) => {
+            const val = sanitizePathSegment(item.rowValues[fid] || '');
+            if (!val) return;
+            if (state.includeColName) {
+              const colName = sanitizePathSegment(getFieldNameById(fid) || '');
+              parts.push(colName ? `${colName}${state.colValueSep}${val}` : val);
+            } else {
+              parts.push(val);
+            }
+          });
 
           let fileBase = '';
           if (parts.length === 0) {
@@ -610,21 +906,34 @@
             fileBase = parts.join(state.separator);
           }
 
-          let folder = '';
+          // Two-level directory path
+          const folderParts = [];
           if (state.folderFieldId) {
-            const rawFolder = sanitizePathSegment(item.rowValues[state.folderFieldId] || '');
-            folder = rawFolder || '未分类';
+            const lvl1 = sanitizePathSegment(item.rowValues[state.folderFieldId] || '') || '未分类';
+            folderParts.push(lvl1);
+            if (state.subFolderFieldId) {
+              const lvl2 = sanitizePathSegment(item.rowValues[state.subFolderFieldId] || '') || '未分类';
+              folderParts.push(lvl2);
+            }
           }
+          const folderPrefix = folderParts.join('/');
 
-          let candidate = folder ? `${folder}/${fileBase}${ext}` : `${fileBase}${ext}`;
-          const lowerKey = candidate.toLowerCase();
-          if (usedPaths.has(lowerKey)) {
-            const nextNum = usedPaths.get(lowerKey) + 1;
-            usedPaths.set(lowerKey, nextNum);
-            candidate = folder ? `${folder}/${fileBase}(${nextNum})${ext}` : `${fileBase}(${nextNum})${ext}`;
-          } else {
-            usedPaths.set(lowerKey, 1);
+          // Numeric suffix ONLY when duplicate path exists
+          let candidate = folderPrefix ? `${folderPrefix}/${fileBase}${ext}` : `${fileBase}${ext}`;
+          if (usedPaths.has(candidate.toLowerCase())) {
+            let seq = 2;
+            while (true) {
+              const nextCandidate = folderPrefix
+                ? `${folderPrefix}/${fileBase}_${seq}${ext}`
+                : `${fileBase}_${seq}${ext}`;
+              if (!usedPaths.has(nextCandidate.toLowerCase())) {
+                candidate = nextCandidate;
+                break;
+              }
+              seq++;
+            }
           }
+          usedPaths.add(candidate.toLowerCase());
           item.finalPath = candidate;
         });
         renderFileList();
@@ -687,7 +996,6 @@
               recordIds = (await view.getVisibleRecordIdList()).filter(Boolean);
             }
 
-            // Read needed cells per record in small batches to avoid overwhelming host bridge
             const batchSize = 15;
             for (let i = 0; i < recordIds.length; i += batchSize) {
               const slice = recordIds.slice(i, i + batchSize);
@@ -706,12 +1014,12 @@
                   }
                   if (rowAttachments.length === 0) return;
 
-                  // Only read naming/folder strings for rows that actually have attachments
                   const rowValues = {};
                   const activeExtraIds = Array.from(new Set([
                     ...state.selectedNameFieldIds,
                     ...(state.folderFieldId ? [state.folderFieldId] : []),
-                    ...neededFieldIds.slice(0, 8),
+                    ...(state.subFolderFieldId ? [state.subFolderFieldId] : []),
+                    ...neededFieldIds.slice(0, 12),
                   ]));
                   await Promise.all(
                     activeExtraIds.map(async (nfid) => {
@@ -846,7 +1154,6 @@
         const activeTableMeta = state.tables.find((t) => t.id === state.activeTableId);
         const zipPrefix = sanitizePathSegment((activeTableMeta && activeTableMeta.name) || '飞书附件导出') || '飞书附件导出';
 
-        // Group into chunks by estimated size
         const chunks = [];
         let currentChunk = [];
         let currentBytes = 0;
@@ -940,12 +1247,27 @@
         initApp();
       });
 
+      els.templateSelect.addEventListener('change', (e) => {
+        state.selectedTemplateId = e.target.value;
+        renderTemplateSelect();
+      });
+
+      els.applyTemplateBtn.addEventListener('click', applySelectedTemplate);
+      els.deleteTemplateBtn.addEventListener('click', deleteSelectedTemplate);
+      els.saveTemplateBtn.addEventListener('click', saveCurrentTemplate);
+      els.templateNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveCurrentTemplate();
+        }
+      });
+
       els.tableSelect.addEventListener('change', async (e) => {
         state.activeTableId = e.target.value;
         if (state.mode === 'feishu') {
           await loadTableSchemaFeishu(state.activeTableId);
         } else {
-          loadTableSchemaDemo(state.activeTableId);
+          loadTableSchemaDemo(state.activeTableId, false);
         }
       });
 
@@ -999,6 +1321,19 @@
         if (state.scannedItems.length > 0) recomputePaths();
       });
 
+      els.includeColNameToggle.addEventListener('change', (e) => {
+        state.includeColName = e.target.checked;
+        els.colValueSepSelect.disabled = !state.includeColName;
+        renderNamingRuleSummary();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.colValueSepSelect.addEventListener('change', (e) => {
+        state.colValueSep = e.target.value;
+        renderNamingRuleSummary();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
       els.separatorSelect.addEventListener('change', (e) => {
         state.separator = e.target.value;
         renderNamingRuleSummary();
@@ -1013,6 +1348,16 @@
 
       els.folderFieldSelect.addEventListener('change', (e) => {
         state.folderFieldId = e.target.value;
+        if (!state.folderFieldId) {
+          state.subFolderFieldId = '';
+        }
+        renderFieldSelectors();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.subFolderFieldSelect.addEventListener('change', (e) => {
+        state.subFolderFieldId = e.target.value;
+        renderNamingRuleSummary();
         if (state.scannedItems.length > 0) recomputePaths();
       });
 
