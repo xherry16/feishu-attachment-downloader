@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>飞书多维表格 · 附件批量下载插件</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    :root {
+      --lark-blue: #3370ff;
+      --lark-blue-hover: #245bdb;
+      --lark-bg: #f5f6f7;
+      --lark-card: #ffffff;
+      --lark-border: #dee0e3;
+      --lark-text: #1f2329;
+      --lark-muted: #646a73;
+    }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--lark-bg);
+      color: var(--lark-text);
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .lark-card {
+      background: var(--lark-card);
+      border: 1px solid var(--lark-border);
+      border-radius: 10px;
+    }
+    .btn-primary {
+      background-color: var(--lark-blue);
+      color: #ffffff;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--lark-blue-hover);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cfd3d9;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-xl mx-auto px-3 py-3 sm:px-4 sm:py-4 space-y-3">
+    <!-- Header -->
+    <header class="lark-card p-3.5 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-[#3370ff] text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+          </div>
+          <h1 class="text-sm sm:text-base font-semibold truncate">附件批量下载助手</h1>
+        </div>
+        <p class="text-xs text-[#646a73] mt-1 truncate">纯前端本地打包 ZIP · 支持按列重命名与分文件夹</p>
+      </div>
+      <div class="flex flex-col items-end gap-1 shrink-0">
+        <span id="modeBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+          <span id="modeDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <span id="modeText">检测环境中…</span>
+        </span>
+        <button id="reconnectBtn" type="button" class="text-[11px] text-[#3370ff] hover:underline">
+          刷新表格数据
+        </button>
+      </div>
+    </header>
+
+    <!-- Demo Banner (shown only in standalone preview) -->
+    <div id="demoBanner" class="hidden rounded-lg border border-blue-200 bg-blue-50/80 px-3 py-2 text-xs text-blue-800 leading-relaxed">
+      当前未在飞书多维表格内打开，已自动切换为<strong>演示数据模式</strong>，你可以直接体验扫描、重命名规则与模拟 ZIP 下载。部署到 GitHub Pages 并在飞书「自定义插件」中打开后，将自动读取你的真实表格。
+    </div>
+
+    <!-- Step 1: Data Scope -->
+    <section class="lark-card p-3.5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-[#646a73]">1. 选择数据范围</h2>
+        <span id="tableStatsHint" class="text-[11px] text-[#646a73]"></span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label for="tableSelect" class="block text-xs font-medium text-[#1f2329] mb-1">数据表</label>
+          <select id="tableSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]"></select>
+        </div>
+        <div>
+          <label for="viewSelect" class="block text-xs font-medium text-[#1f2329] mb-1">视图范围</label>
+          <select id="viewSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]"></select>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-[#1f2329]">附件列（可多选）</span>
+          <button id="toggleAllAttachBtn" type="button" class="text-[11px] text-[#3370ff] hover:underline">全选 / 取消</button>
+        </div>
+        <div id="attachmentFieldList" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- Step 2: Naming & Folder Rules -->
+    <section class="lark-card p-3.5 space-y-3">
+      <h2 class="text-xs font-semibold uppercase tracking-wide text-[#646a73]">2. 重命名与分类规则</h2>
+
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-medium text-[#1f2329]">按列组合命名（按点击顺序拼接，不选则保留原名）</span>
+          <button id="clearNameFieldsBtn" type="button" class="text-[11px] text-[#646a73] hover:text-[#3370ff]">清空</button>
+        </div>
+        <div id="namingFieldList" class="flex flex-wrap gap-1.5"></div>
+        <div id="selectedNameOrder" class="mt-2 text-[11px] text-[#646a73] bg-[#f5f6f7] rounded-md px-2.5 py-1.5 min-h-[28px] flex items-center flex-wrap gap-1">
+          当前规则：保留附件原文件名
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label for="separatorSelect" class="block text-xs font-medium text-[#1f2329] mb-1">连接符</label>
+          <select id="separatorSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]">
+            <option value="_">下划线 ( _ )</option>
+            <option value="-">短横线 ( - )</option>
+            <option value=" ">空格</option>
+            <option value="">无分隔符</option>
+          </select>
+        </div>
+        <div>
+          <label for="nameModeSelect" class="block text-xs font-medium text-[#1f2329] mb-1">原文件名处理</label>
+          <select id="nameModeSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]">
+            <option value="replace">仅组合列 + 扩展名</option>
+            <option value="prefix">组合列 + 原文件名</option>
+          </select>
+        </div>
+        <div>
+          <label for="folderFieldSelect" class="block text-xs font-medium text-[#1f2329] mb-1">按列分文件夹</label>
+          <select id="folderFieldSelect" class="w-full text-xs rounded-lg border border-[#dee0e3] bg-white px-2.5 py-2 focus:outline-none focus:border-[#3370ff]">
+            <option value="">不建子文件夹</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#f0f1f2]">
+        <div class="flex items-center gap-2">
+          <label for="chunkSizeSelect" class="text-xs text-[#646a73]">单包 ZIP 上限</label>
+          <select id="chunkSizeSelect" class="text-xs rounded-md border border-[#dee0e3] bg-white px-2 py-1 focus:outline-none focus:border-[#3370ff]">
+            <option value="128">128 MB（推荐）</option>
+            <option value="256">256 MB</option>
+            <option value="512">512 MB</option>
+            <option value="0">不分包</option>
+          </select>
+        </div>
+        <button id="scanBtn" type="button" class="btn-primary text-xs font-medium px-3.5 py-2 rounded-lg flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+          </svg>
+          扫描并预览附件
+        </button>
+      </div>
+    </section>
+
+    <!-- Step 3: Preview & Download -->
+    <section class="lark-card p-3.5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wide text-[#646a73]">3. 导出预览与下载</h2>
+        <div class="flex items-center gap-2 text-xs">
+          <button id="selectAllFilesBtn" type="button" class="text-[#3370ff] hover:underline disabled:opacity-40" disabled>全选</button>
+          <span class="text-[#dee0e3]">|</span>
+          <button id="deselectAllFilesBtn" type="button" class="text-[#646a73] hover:text-[#1f2329] disabled:opacity-40" disabled>全不选</button>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-lg bg-[#f5f6f7] py-2 px-1">
+          <div class="text-[11px] text-[#646a73]">已选附件</div>
+          <div id="statCount" class="text-sm font-semibold mt-0.5">0</div>
+        </div>
+        <div class="rounded-lg bg-[#f5f6f7] py-2 px-1">
+          <div class="text-[11px] text-[#646a73]">预计体积</div>
+          <div id="statSize" class="text-sm font-semibold mt-0.5">0 B</div>
+        </div>
+        <div class="rounded-lg bg-[#f5f6f7] py-2 px-1">
+          <div class="text-[11px] text-[#646a73]">预计分包</div>
+          <div id="statChunks" class="text-sm font-semibold mt-0.5">0 个</div>
+        </div>
+      </div>
+
+      <!-- File List -->
+      <div id="fileListContainer" class="custom-scroll max-h-60 overflow-y-auto rounded-lg border border-[#dee0e3] divide-y divide-[#f0f1f2] bg-white">
+        <div class="py-8 text-center text-xs text-[#8f959e]">
+          请先点击上方「扫描并预览附件」加载文件列表
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div id="progressArea" class="hidden space-y-1.5 rounded-lg bg-[#f5f6f7] p-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span id="progressText" class="text-[#1f2329] font-medium truncate">准备下载…</span>
+          <span id="progressPct" class="text-[#3370ff] font-semibold shrink-0 ml-2">0%</span>
+        </div>
+        <div class="w-full h-2 bg-[#e5e6eb] rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-[#3370ff] transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <div id="progressSub" class="text-[11px] text-[#646a73]"></div>
+      </div>
+
+      <!-- Error Log -->
+      <div id="errorBox" class="hidden rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700 space-y-1">
+        <div class="font-medium">部分附件下载失败（已记录在 ZIP 内的 _导出清单.json 中）：</div>
+        <ul id="errorList" class="list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto custom-scroll"></ul>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="downloadBtn" type="button" class="btn-primary flex-1 py-2.5 px-4 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          开始打包下载 ZIP
+        </button>
+        <button id="cancelBtn" type="button" class="hidden px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-medium border border-[#dee0e3] bg-white text-[#1f2329] hover:bg-[#f5f6f7]">
+          取消
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-3.5 py-2 rounded-lg text-xs font-medium text-white bg-[#1f2329] shadow-lg transition-opacity"></div>
+
+  <script>
+    (function () {
+      // ===== State =====
+      const state = {
+        mode: 'detecting', // 'feishu' | 'demo'
+        bitable: null,
+        tables: [],
+        activeTableId: '',
+        views: [],
+        activeViewId: '__ALL__',
+        fields: [],
+        attachmentFields: [],
+        otherFields: [],
+        selectedAttachFieldIds: new Set(),
+        selectedNameFieldIds: [], // ordered array
+        separator: '_',
+        nameMode: 'replace', // 'replace' | 'prefix'
+        folderFieldId: '',
+        chunkSizeMB: 128,
+        scannedItems: [], // { id, recordId, fieldId, token, origName, size, rowValues, folderRaw, finalPath, selected, demoContent }
+        isDownloading: false,
+        cancelRequested: false,
+      };
+
+      // ===== Demo Mock Data (used outside Feishu host) =====
+      const DEMO_TABLES = [
+        {
+          id: 'tbl_demo_1',
+          name: '2026 项目资料收集表（演示）',
+          views: [
+            { id: 'vew_demo_1', name: '全部记录' },
+            { id: 'vew_demo_2', name: '已通过审核视图' },
+          ],
+          fields: [
+            { id: 'fld_name', name: '提交人', type: 1 },
+            { id: 'fld_dept', name: '所属部门', type: 3 },
+            { id: 'fld_proj', name: '项目编号', type: 1 },
+            { id: 'fld_att1', name: '方案附件', type: 17 },
+            { id: 'fld_att2', name: '补充材料', type: 17 },
+          ],
+          records: [
+            {
+              id: 'rec_1',
+              inView2: true,
+              strings: { fld_name: '林小满', fld_dept: '产品设计部', fld_proj: 'PRJ-01' },
+              attachments: {
+                fld_att1: [
+                  { token: 'tok_1', name: '首页改版方案.txt', size: 18432 },
+                  { token: 'tok_2', name: '交互说明.txt', size: 12288 },
+                ],
+                fld_att2: [{ token: 'tok_3', name: '竞品截图说明.txt', size: 8192 }],
+              },
+            },
+            {
+              id: 'rec_2',
+              inView2: true,
+              strings: { fld_name: '陈子昂', fld_dept: '市场运营部', fld_proj: 'PRJ-02' },
+              attachments: {
+                fld_att1: [{ token: 'tok_4', name: 'Q4推广预算.txt', size: 24576 }],
+                fld_att2: [],
+              },
+            },
+            {
+              id: 'rec_3',
+              inView2: false,
+              strings: { fld_name: '周婉清', fld_dept: '产品设计部', fld_proj: 'PRJ-03' },
+              attachments: {
+                fld_att1: [{ token: 'tok_5', name: '用户访谈纪要.txt', size: 15360 }],
+                fld_att2: [{ token: 'tok_6', name: '问卷统计.txt', size: 9216 }],
+              },
+            },
+          ],
+        },
+      ];
+
+      // ===== DOM Refs =====
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        modeBadge: $('modeBadge'),
+        modeDot: $('modeDot'),
+        modeText: $('modeText'),
+        demoBanner: $('demoBanner'),
+        reconnectBtn: $('reconnectBtn'),
+        tableStatsHint: $('tableStatsHint'),
+        tableSelect: $('tableSelect'),
+        viewSelect: $('viewSelect'),
+        attachmentFieldList: $('attachmentFieldList'),
+        toggleAllAttachBtn: $('toggleAllAttachBtn'),
+        namingFieldList: $('namingFieldList'),
+        clearNameFieldsBtn: $('clearNameFieldsBtn'),
+        selectedNameOrder: $('selectedNameOrder'),
+        separatorSelect: $('separatorSelect'),
+        nameModeSelect: $('nameModeSelect'),
+        folderFieldSelect: $('folderFieldSelect'),
+        chunkSizeSelect: $('chunkSizeSelect'),
+        scanBtn: $('scanBtn'),
+        selectAllFilesBtn: $('selectAllFilesBtn'),
+        deselectAllFilesBtn: $('deselectAllFilesBtn'),
+        statCount: $('statCount'),
+        statSize: $('statSize'),
+        statChunks: $('statChunks'),
+        fileListContainer: $('fileListContainer'),
+        progressArea: $('progressArea'),
+        progressText: $('progressText'),
+        progressPct: $('progressPct'),
+        progressBar: $('progressBar'),
+        progressSub: $('progressSub'),
+        errorBox: $('errorBox'),
+        errorList: $('errorList'),
+        downloadBtn: $('downloadBtn'),
+        cancelBtn: $('cancelBtn'),
+        toast: $('toast'),
+      };
+
+      // ===== Utilities =====
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2600);
+      }
+
+      function formatBytes(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+        return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+      }
+
+      function sanitizePathSegment(str) {
+        const cleaned = String(str || '')
+          .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\.+$/, '');
+        const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+        if (!cleaned) return '';
+        return reserved.test(cleaned) ? '_' + cleaned : cleaned;
+      }
+
+      function splitExt(filename) {
+        const str = String(filename || '未命名文件');
+        const idx = str.lastIndexOf('.');
+        if (idx <= 0 || idx === str.length - 1) return { base: str, ext: '' };
+        return { base: str.slice(0, idx), ext: str.slice(idx) };
+      }
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function setModeUI(mode) {
+        state.mode = mode;
+        if (mode === 'feishu') {
+          els.modeBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+          els.modeDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+          els.modeText.textContent = '已连接飞书表格';
+          els.demoBanner.classList.add('hidden');
+        } else {
+          els.modeBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200';
+          els.modeDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+          els.modeText.textContent = '演示预览模式';
+          els.demoBanner.classList.remove('hidden');
+        }
+      }
+
+      // ===== SDK Initialization =====
+      async function tryConnectFeishu() {
+        // Standalone window without parent iframe cannot be inside Feishu Bitable sidebar
+        if (window.parent === window) {
+          return false;
+        }
+        try {
+          const mod = await Promise.race([
+            import('https://cdn.jsdelivr.net/npm/@lark-base-open/js-sdk@0.5.0/+esm'),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('SDK_TIMEOUT')), 3500)),
+          ]);
+          const bitable = mod && mod.bitable;
+          if (!bitable || !bitable.base) return false;
+          const metaList = await Promise.race([
+            bitable.base.getTableMetaList(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('HOST_TIMEOUT')), 2500)),
+          ]);
+          if (!Array.isArray(metaList)) return false;
+          state.bitable = bitable;
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      async function initApp() {
+        const connected = await tryConnectFeishu();
+        if (connected) {
+          setModeUI('feishu');
+          await loadTablesFeishu();
+        } else {
+          setModeUI('demo');
+          loadTablesDemo();
+        }
+      }
+
+      // ===== Load Tables & Fields =====
+      async function loadTablesFeishu() {
+        try {
+          const [metaList, selection] = await Promise.all([
+            state.bitable.base.getTableMetaList(),
+            state.bitable.base.getSelection().catch(() => ({})),
+          ]);
+          state.tables = metaList.map((t) => ({ id: t.id, name: t.name }));
+          state.activeTableId = (selection && selection.tableId) || (state.tables[0] ? state.tables[0].id : '');
+          renderTableSelect();
+          if (state.activeTableId) {
+            await loadTableSchemaFeishu(state.activeTableId, selection && selection.viewId);
+          }
+        } catch (err) {
+          showToast('读取飞书数据表失败，请检查表格权限');
+        }
+      }
+
+      async function loadTableSchemaFeishu(tableId, preferredViewId) {
+        const table = await state.bitable.base.getTableById(tableId);
+        const [fieldMetaList, viewMetaList] = await Promise.all([
+          table.getFieldMetaList(),
+          table.getViewMetaList(),
+        ]);
+        state.views = viewMetaList.map((v) => ({ id: v.id, name: v.name }));
+        state.activeViewId = preferredViewId && state.views.some((v) => v.id === preferredViewId)
+          ? preferredViewId
+          : '__ALL__';
+        state.fields = fieldMetaList.map((f) => ({ id: f.id, name: f.name, type: f.type }));
+        applyFieldsToState();
+        renderViewSelect();
+        renderFieldSelectors();
+        resetScanResult();
+      }
+
+      function loadTablesDemo() {
+        state.tables = DEMO_TABLES.map((t) => ({ id: t.id, name: t.name }));
+        state.activeTableId = state.tables[0].id;
+        renderTableSelect();
+        loadTableSchemaDemo(state.activeTableId);
+      }
+
+      function loadTableSchemaDemo(tableId) {
+        const tbl = DEMO_TABLES.find((t) => t.id === tableId) || DEMO_TABLES[0];
+        state.views = tbl.views.slice();
+        state.activeViewId = '__ALL__';
+        state.fields = tbl.fields.slice();
+        applyFieldsToState();
+        // Pre-select a helpful default naming combo in Demo mode so user sees it immediately
+        state.selectedNameFieldIds = ['fld_name', 'fld_proj'];
+        state.folderFieldId = 'fld_dept';
+        renderViewSelect();
+        renderFieldSelectors();
+        resetScanResult();
+        scanAttachments();
+      }
+
+      function applyFieldsToState() {
+        // Attachment field type in Feishu Bitable SDK is 17
+        state.attachmentFields = state.fields.filter((f) => f.type === 17);
+        state.otherFields = state.fields.filter((f) => f.type !== 17);
+        state.selectedAttachFieldIds = new Set(state.attachmentFields.map((f) => f.id));
+        state.selectedNameFieldIds = [];
+        state.folderFieldId = '';
+        els.tableStatsHint.textContent = `${state.attachmentFields.length} 个附件列 · ${state.otherFields.length} 个普通列`;
+      }
+
+      // ===== Render Selectors =====
+      function renderTableSelect() {
+        els.tableSelect.innerHTML = state.tables
+          .map((t) => `<option value="${escapeHtml(t.id)}" ${t.id === state.activeTableId ? 'selected' : ''}>${escapeHtml(t.name)}</option>`)
+          .join('');
+      }
+
+      function renderViewSelect() {
+        const opts = [`<option value="__ALL__" ${state.activeViewId === '__ALL__' ? 'selected' : ''}>整张数据表（全部记录）</option>`];
+        state.views.forEach((v) => {
+          opts.push(`<option value="${escapeHtml(v.id)}" ${v.id === state.activeViewId ? 'selected' : ''}>视图：${escapeHtml(v.name)}</option>`);
+        });
+        els.viewSelect.innerHTML = opts.join('');
+      }
+
+      function renderFieldSelectors() {
+        // Attachment columns
+        if (state.attachmentFields.length === 0) {
+          els.attachmentFieldList.innerHTML = '<span class="text-xs text-amber-600">当前数据表没有附件列</span>';
+        } else {
+          els.attachmentFieldList.innerHTML = state.attachmentFields
+            .map((f) => {
+              const active = state.selectedAttachFieldIds.has(f.id);
+              return `<button type="button" data-attach-id="${escapeHtml(f.id)}" class="px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                active
+                  ? 'bg-[#eef4ff] border-[#3370ff] text-[#3370ff] font-medium'
+                  : 'bg-white border-[#dee0e3] text-[#646a73] hover:border-[#bbbfc4]'
+              }">${active ? '✓ ' : ''}${escapeHtml(f.name)}</button>`;
+            })
+            .join('');
+        }
+
+        // Naming columns
+        if (state.otherFields.length === 0) {
+          els.namingFieldList.innerHTML = '<span class="text-xs text-[#8f959e]">无可用于命名的列</span>';
+        } else {
+          els.namingFieldList.innerHTML = state.otherFields
+            .map((f) => {
+              const orderIdx = state.selectedNameFieldIds.indexOf(f.id);
+              const active = orderIdx !== -1;
+              return `<button type="button" data-name-id="${escapeHtml(f.id)}" class="px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                active
+                  ? 'bg-[#eef4ff] border-[#3370ff] text-[#3370ff] font-medium'
+                  : 'bg-white border-[#dee0e3] text-[#646a73] hover:border-[#bbbfc4]'
+              }">${active ? `<span class="inline-block mr-1 px-1 rounded bg-[#3370ff] text-white text-[10px]">${orderIdx + 1}</span>` : ''}${escapeHtml(f.name)}</button>`;
+            })
+            .join('');
+        }
+
+        // Naming rule preview text
+        renderNamingRuleSummary();
+
+        // Folder grouping select
+        const folderOpts = ['<option value="">不建子文件夹（平铺在根目录）</option>'];
+        state.otherFields.forEach((f) => {
+          folderOpts.push(`<option value="${escapeHtml(f.id)}" ${f.id === state.folderFieldId ? 'selected' : ''}>按「${escapeHtml(f.name)}」归类</option>`);
+        });
+        els.folderFieldSelect.innerHTML = folderOpts.join('');
+      }
+
+      function renderNamingRuleSummary() {
+        const sepLabel = state.separator === ' ' ? '空格' : state.separator === '' ? '无' : state.separator;
+        if (state.selectedNameFieldIds.length === 0) {
+          els.selectedNameOrder.textContent = '当前规则：保留附件原文件名';
+          return;
+        }
+        const names = state.selectedNameFieldIds
+          .map((id) => {
+            const f = state.otherFields.find((x) => x.id === id);
+            return f ? f.name : id;
+          });
+        const suffix = state.nameMode === 'prefix' ? `${state.separator}原文件名` : '.原扩展名';
+        els.selectedNameOrder.textContent = `当前规则：${names.join(` ${sepLabel} `)}${suffix}`;
+      }
+
+      // ===== Path Calculation & Deduplication =====
+      function recomputePaths() {
+        const usedPaths = new Map();
+        state.scannedItems.forEach((item) => {
+          const { base: origBase, ext } = splitExt(item.origName);
+          const parts = state.selectedNameFieldIds
+            .map((fid) => sanitizePathSegment(item.rowValues[fid] || ''))
+            .filter(Boolean);
+
+          let fileBase = '';
+          if (parts.length === 0) {
+            fileBase = sanitizePathSegment(origBase) || '未命名';
+          } else if (state.nameMode === 'prefix') {
+            const cleanOrig = sanitizePathSegment(origBase) || '附件';
+            fileBase = parts.concat(cleanOrig).join(state.separator);
+          } else {
+            fileBase = parts.join(state.separator);
+          }
+
+          let folder = '';
+          if (state.folderFieldId) {
+            const rawFolder = sanitizePathSegment(item.rowValues[state.folderFieldId] || '');
+            folder = rawFolder || '未分类';
+          }
+
+          let candidate = folder ? `${folder}/${fileBase}${ext}` : `${fileBase}${ext}`;
+          const lowerKey = candidate.toLowerCase();
+          if (usedPaths.has(lowerKey)) {
+            const nextNum = usedPaths.get(lowerKey) + 1;
+            usedPaths.set(lowerKey, nextNum);
+            candidate = folder ? `${folder}/${fileBase}(${nextNum})${ext}` : `${fileBase}(${nextNum})${ext}`;
+          } else {
+            usedPaths.set(lowerKey, 1);
+          }
+          item.finalPath = candidate;
+        });
+        renderFileList();
+      }
+
+      function resetScanResult() {
+        state.scannedItems = [];
+        els.errorBox.classList.add('hidden');
+        els.progressArea.classList.add('hidden');
+        renderFileList();
+      }
+
+      // ===== Scan Records =====
+      async function scanAttachments() {
+        if (state.selectedAttachFieldIds.size === 0) {
+          showToast('请至少选择一个附件列');
+          return;
+        }
+        els.scanBtn.disabled = true;
+        els.scanBtn.textContent = '正在扫描…';
+        els.errorBox.classList.add('hidden');
+
+        try {
+          const items = [];
+          const attachIds = Array.from(state.selectedAttachFieldIds);
+          const neededFieldIds = Array.from(new Set([...state.otherFields.map((f) => f.id)]));
+
+          if (state.mode === 'demo') {
+            const tbl = DEMO_TABLES.find((t) => t.id === state.activeTableId) || DEMO_TABLES[0];
+            const records = state.activeViewId === 'vew_demo_2'
+              ? tbl.records.filter((r) => r.inView2)
+              : tbl.records;
+
+            records.forEach((rec) => {
+              attachIds.forEach((fid) => {
+                const list = rec.attachments[fid] || [];
+                list.forEach((att, idx) => {
+                  items.push({
+                    id: `${rec.id}_${fid}_${idx}`,
+                    recordId: rec.id,
+                    fieldId: fid,
+                    token: att.token,
+                    origName: att.name,
+                    size: att.size,
+                    rowValues: { ...rec.strings },
+                    finalPath: att.name,
+                    selected: true,
+                    demoContent: `演示附件内容\n原文件名: ${att.name}\n记录ID: ${rec.id}\n提交人: ${rec.strings.fld_name}\n部门: ${rec.strings.fld_dept}\n项目: ${rec.strings.fld_proj}\n`,
+                  });
+                });
+              });
+            });
+          } else {
+            const table = await state.bitable.base.getTableById(state.activeTableId);
+            let recordIds = [];
+            if (state.activeViewId === '__ALL__') {
+              recordIds = (await table.getRecordIdList()).filter(Boolean);
+            } else {
+              const view = await table.getViewById(state.activeViewId);
+              recordIds = (await view.getVisibleRecordIdList()).filter(Boolean);
+            }
+
+            // Read needed cells per record in small batches to avoid overwhelming host bridge
+            const batchSize = 15;
+            for (let i = 0; i < recordIds.length; i += batchSize) {
+              const slice = recordIds.slice(i, i + batchSize);
+              await Promise.all(
+                slice.map(async (recordId) => {
+                  const rowAttachments = [];
+                  for (const fid of attachIds) {
+                    const val = await table.getCellValue(fid, recordId);
+                    if (Array.isArray(val) && val.length > 0) {
+                      val.forEach((att, idx) => {
+                        if (att && att.token) {
+                          rowAttachments.push({ fid, att, idx });
+                        }
+                      });
+                    }
+                  }
+                  if (rowAttachments.length === 0) return;
+
+                  // Only read naming/folder strings for rows that actually have attachments
+                  const rowValues = {};
+                  const activeExtraIds = Array.from(new Set([
+                    ...state.selectedNameFieldIds,
+                    ...(state.folderFieldId ? [state.folderFieldId] : []),
+                    ...neededFieldIds.slice(0, 8),
+                  ]));
+                  await Promise.all(
+                    activeExtraIds.map(async (nfid) => {
+                      try {
+                        rowValues[nfid] = (await table.getCellString(nfid, recordId)) || '';
+                      } catch (_) {
+                        rowValues[nfid] = '';
+                      }
+                    })
+                  );
+
+                  rowAttachments.forEach(({ fid, att, idx }) => {
+                    items.push({
+                      id: `${recordId}_${fid}_${idx}_${att.token}`,
+                      recordId,
+                      fieldId: fid,
+                      token: att.token,
+                      origName: att.name || `附件_${idx + 1}`,
+                      size: Number(att.size) || 0,
+                      rowValues,
+                      finalPath: att.name || `附件_${idx + 1}`,
+                      selected: true,
+                    });
+                  });
+                })
+              );
+            }
+          }
+
+          state.scannedItems = items;
+          recomputePaths();
+          showToast(items.length > 0 ? `扫描完成，共找到 ${items.length} 个附件` : '当前范围内没有附件');
+        } catch (err) {
+          showToast('扫描失败：' + (err && err.message ? err.message : '未知错误'));
+        } finally {
+          els.scanBtn.disabled = false;
+          els.scanBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" /></svg>扫描并预览附件`;
+        }
+      }
+
+      // ===== Render Preview List & Stats =====
+      function renderFileList() {
+        const items = state.scannedItems;
+        const selected = items.filter((i) => i.selected);
+        const totalBytes = selected.reduce((sum, i) => sum + (i.size || 0), 0);
+        const chunkBytes = state.chunkSizeMB > 0 ? state.chunkSizeMB * 1024 * 1024 : Infinity;
+        const chunkCount = selected.length === 0 ? 0 : (chunkBytes === Infinity ? 1 : Math.max(1, Math.ceil(totalBytes / chunkBytes)));
+
+        els.statCount.textContent = `${selected.length} / ${items.length}`;
+        els.statSize.textContent = formatBytes(totalBytes);
+        els.statChunks.textContent = `${chunkCount} 个`;
+
+        els.selectAllFilesBtn.disabled = items.length === 0;
+        els.deselectAllFilesBtn.disabled = items.length === 0;
+        els.downloadBtn.disabled = selected.length === 0 || state.isDownloading;
+
+        if (items.length === 0) {
+          els.fileListContainer.innerHTML = '<div class="py-8 text-center text-xs text-[#8f959e]">当前范围内暂无附件，点击「扫描并预览附件」刷新</div>';
+          return;
+        }
+
+        els.fileListContainer.innerHTML = items
+          .map((item) => {
+            return `
+              <label class="flex items-start gap-2 px-3 py-2 hover:bg-[#f8f9fa] cursor-pointer">
+                <input type="checkbox" data-file-id="${escapeHtml(item.id)}" ${item.selected ? 'checked' : ''} class="mt-0.5 rounded border-[#bbbfc4] text-[#3370ff] focus:ring-[#3370ff]" />
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-medium text-[#1f2329] break-all">${escapeHtml(item.finalPath)}</div>
+                  <div class="text-[11px] text-[#8f959e] flex items-center gap-2 mt-0.5">
+                    <span class="truncate">原名：${escapeHtml(item.origName)}</span>
+                    <span class="shrink-0">${formatBytes(item.size)}</span>
+                  </div>
+                </div>
+              </label>
+            `;
+          })
+          .join('');
+      }
+
+      // ===== Download & ZIP Packaging =====
+      function triggerBlobDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+
+      async function fetchAttachmentBlobWithRetry(table, item, retries = 2) {
+        if (state.mode === 'demo') {
+          await new Promise((r) => setTimeout(r, 140));
+          return new Blob([item.demoContent || item.origName], { type: 'text/plain;charset=utf-8' });
+        }
+
+        let lastErr = null;
+        for (let attempt = 0; attempt <= retries; attempt++) {
+          try {
+            const url = await table.getAttachmentUrl(item.token, item.fieldId, item.recordId);
+            if (!url) throw new Error('未能获取临时下载链接');
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            return await resp.blob();
+          } catch (err) {
+            lastErr = err;
+            if (attempt < retries) {
+              await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+            }
+          }
+        }
+        throw lastErr || new Error('下载失败');
+      }
+
+      async function startBatchDownload() {
+        const selected = state.scannedItems.filter((i) => i.selected);
+        if (selected.length === 0) return;
+
+        state.isDownloading = true;
+        state.cancelRequested = false;
+        els.downloadBtn.disabled = true;
+        els.cancelBtn.classList.remove('hidden');
+        els.progressArea.classList.remove('hidden');
+        els.errorBox.classList.add('hidden');
+        els.errorList.innerHTML = '';
+
+        const chunkLimitBytes = state.chunkSizeMB > 0 ? state.chunkSizeMB * 1024 * 1024 : Infinity;
+        const activeTableObj = state.mode === 'feishu'
+          ? await state.bitable.base.getTableById(state.activeTableId)
+          : null;
+        const activeTableMeta = state.tables.find((t) => t.id === state.activeTableId);
+        const zipPrefix = sanitizePathSegment((activeTableMeta && activeTableMeta.name) || '飞书附件导出') || '飞书附件导出';
+
+        // Group into chunks by estimated size
+        const chunks = [];
+        let currentChunk = [];
+        let currentBytes = 0;
+        selected.forEach((item) => {
+          if (currentChunk.length > 0 && currentBytes + (item.size || 0) > chunkLimitBytes) {
+            chunks.push(currentChunk);
+            currentChunk = [];
+            currentBytes = 0;
+          }
+          currentChunk.push(item);
+          currentBytes += item.size || 0;
+        });
+        if (currentChunk.length > 0) chunks.push(currentChunk);
+
+        let doneCount = 0;
+        let successTotal = 0;
+        const failedRecords = [];
+
+        try {
+          for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+            if (state.cancelRequested) break;
+            const chunk = chunks[cIdx];
+            const zip = new window.JSZip();
+            const manifest = {
+              exportedAt: new Date().toISOString(),
+              part: `${cIdx + 1}/${chunks.length}`,
+              succeeded: [],
+              failed: [],
+            };
+
+            for (let i = 0; i < chunk.length; i++) {
+              if (state.cancelRequested) break;
+              const item = chunk[i];
+              const pct = Math.round((doneCount / selected.length) * 100);
+              els.progressBar.style.width = pct + '%';
+              els.progressPct.textContent = pct + '%';
+              els.progressText.textContent = `正在下载 (${doneCount + 1}/${selected.length})：${item.origName}`;
+              els.progressSub.textContent = `第 ${cIdx + 1} / ${chunks.length} 包 · 目标路径：${item.finalPath}`;
+
+              try {
+                const blob = await fetchAttachmentBlobWithRetry(activeTableObj, item, 2);
+                zip.file(item.finalPath, blob);
+                manifest.succeeded.push({ path: item.finalPath, origName: item.origName, size: item.size });
+                successTotal++;
+              } catch (err) {
+                const reason = err && err.message ? err.message : '网络或跨域受限';
+                manifest.failed.push({ path: item.finalPath, origName: item.origName, reason });
+                failedRecords.push({ path: item.finalPath, reason });
+              }
+              doneCount++;
+            }
+
+            if (state.cancelRequested) break;
+
+            zip.file('_导出清单.json', JSON.stringify(manifest, null, 2));
+            els.progressText.textContent = `正在生成第 ${cIdx + 1}/${chunks.length} 个 ZIP 压缩包…`;
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            const partSuffix = chunks.length > 1 ? `_part${cIdx + 1}` : '';
+            triggerBlobDownload(zipBlob, `${zipPrefix}${partSuffix}.zip`);
+          }
+
+          if (state.cancelRequested) {
+            els.progressText.textContent = '已取消下载';
+            showToast('下载已取消');
+          } else {
+            els.progressBar.style.width = '100%';
+            els.progressPct.textContent = '100%';
+            els.progressText.textContent = `打包完成：成功 ${successTotal} 个，失败 ${failedRecords.length} 个`;
+            els.progressSub.textContent = 'ZIP 文件已触发浏览器保存';
+            showToast(`导出完成（成功 ${successTotal} 个）`);
+          }
+
+          if (failedRecords.length > 0) {
+            els.errorBox.classList.remove('hidden');
+            els.errorList.innerHTML = failedRecords
+              .map((f) => `<li>${escapeHtml(f.path)} — ${escapeHtml(f.reason)}</li>`)
+              .join('');
+          }
+        } catch (err) {
+          showToast('打包过程出错：' + (err && err.message ? err.message : '未知错误'));
+        } finally {
+          state.isDownloading = false;
+          els.cancelBtn.classList.add('hidden');
+          els.downloadBtn.disabled = state.scannedItems.filter((i) => i.selected).length === 0;
+        }
+      }
+
+      // ===== Event Listeners =====
+      els.reconnectBtn.addEventListener('click', () => {
+        showToast('正在刷新表格数据…');
+        initApp();
+      });
+
+      els.tableSelect.addEventListener('change', async (e) => {
+        state.activeTableId = e.target.value;
+        if (state.mode === 'feishu') {
+          await loadTableSchemaFeishu(state.activeTableId);
+        } else {
+          loadTableSchemaDemo(state.activeTableId);
+        }
+      });
+
+      els.viewSelect.addEventListener('change', (e) => {
+        state.activeViewId = e.target.value;
+        if (state.mode === 'demo') {
+          scanAttachments();
+        } else {
+          resetScanResult();
+        }
+      });
+
+      els.attachmentFieldList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-attach-id]');
+        if (!btn) return;
+        const fid = btn.getAttribute('data-attach-id');
+        if (state.selectedAttachFieldIds.has(fid)) {
+          state.selectedAttachFieldIds.delete(fid);
+        } else {
+          state.selectedAttachFieldIds.add(fid);
+        }
+        renderFieldSelectors();
+      });
+
+      els.toggleAllAttachBtn.addEventListener('click', () => {
+        if (state.selectedAttachFieldIds.size === state.attachmentFields.length) {
+          state.selectedAttachFieldIds.clear();
+        } else {
+          state.selectedAttachFieldIds = new Set(state.attachmentFields.map((f) => f.id));
+        }
+        renderFieldSelectors();
+      });
+
+      els.namingFieldList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-name-id]');
+        if (!btn) return;
+        const fid = btn.getAttribute('data-name-id');
+        const idx = state.selectedNameFieldIds.indexOf(fid);
+        if (idx !== -1) {
+          state.selectedNameFieldIds.splice(idx, 1);
+        } else {
+          state.selectedNameFieldIds.push(fid);
+        }
+        renderFieldSelectors();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.clearNameFieldsBtn.addEventListener('click', () => {
+        state.selectedNameFieldIds = [];
+        renderFieldSelectors();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.separatorSelect.addEventListener('change', (e) => {
+        state.separator = e.target.value;
+        renderNamingRuleSummary();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.nameModeSelect.addEventListener('change', (e) => {
+        state.nameMode = e.target.value;
+        renderNamingRuleSummary();
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.folderFieldSelect.addEventListener('change', (e) => {
+        state.folderFieldId = e.target.value;
+        if (state.scannedItems.length > 0) recomputePaths();
+      });
+
+      els.chunkSizeSelect.addEventListener('change', (e) => {
+        state.chunkSizeMB = Number(e.target.value) || 0;
+        renderFileList();
+      });
+
+      els.scanBtn.addEventListener('click', scanAttachments);
+
+      els.fileListContainer.addEventListener('change', (e) => {
+        const cb = e.target.closest('input[data-file-id]');
+        if (!cb) return;
+        const id = cb.getAttribute('data-file-id');
+        const target = state.scannedItems.find((i) => i.id === id);
+        if (target) {
+          target.selected = cb.checked;
+          renderFileList();
+        }
+      });
+
+      els.selectAllFilesBtn.addEventListener('click', () => {
+        state.scannedItems.forEach((i) => { i.selected = true; });
+        renderFileList();
+      });
+
+      els.deselectAllFilesBtn.addEventListener('click', () => {
+        state.scannedItems.forEach((i) => { i.selected = false; });
+        renderFileList();
+      });
+
+      els.downloadBtn.addEventListener('click', startBatchDownload);
+
+      els.cancelBtn.addEventListener('click', () => {
+        state.cancelRequested = true;
+        els.progressText.textContent = '正在取消…';
+      });
+
+      // Boot
+      initApp();
+    })();
+  </script>
+</body>
+</html>
